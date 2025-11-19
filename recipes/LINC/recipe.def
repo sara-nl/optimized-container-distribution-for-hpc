@@ -1,0 +1,289 @@
+
+Bootstrap: docker
+From: ubuntu:22.04
+
+%arguments
+    AOFLAGGER_COMMIT=master
+    CASACORE_COMMIT=master
+    DP3_COMMIT=master
+    EVERYBEAM_COMMIT=master
+    IDG_COMMIT=master
+    LOFARSTMAN_COMMIT=main
+    PYTHONCASACORE_COMMIT=master
+    SAGECAL_COMMIT=master
+    WSCLEAN_COMMIT=master
+    PORTABLE=FALSE
+    LINC_VERSION=0.0.0
+
+%setup
+    # Create directory for source files
+    mkdir -p ${APPTAINER_ROOTFS}/src/
+    # Copy LINC source code to the container
+    # cp -r . ${APPTAINER_ROOTFS}/src/linc
+
+%files
+    # Alternative to %setup - uncomment if needed
+    # . /src/linc
+
+%environment
+    export PIP_ROOT_USER_ACTION=ignore
+    export LINC_DATA_ROOT=/usr/local/share/linc
+    export CASACORE_DATA=/usr/local/share/casacore/data
+
+%post
+    # ADDED
+    # Fix permissions and apt configuration
+    chmod 1777 /tmp
+    mkdir -p /tmp/apt.conf.d
+
+    # Set versions from arguments
+    AOFLAGGER_COMMIT="{{ AOFLAGGER_COMMIT }}"
+    CASACORE_COMMIT="{{ CASACORE_COMMIT }}"
+    DP3_COMMIT="{{ DP3_COMMIT }}"
+    EVERYBEAM_COMMIT="{{ EVERYBEAM_COMMIT }}"
+    IDG_COMMIT="{{ IDG_COMMIT }}"
+    LOFARSTMAN_COMMIT="{{ LOFARSTMAN_COMMIT }}"
+    PYTHONCASACORE_COMMIT="{{ PYTHONCASACORE_COMMIT }}"
+    SAGECAL_COMMIT="{{ SAGECAL_COMMIT }}"
+    WSCLEAN_COMMIT="{{ WSCLEAN_COMMIT }}"
+    PORTABLE="{{ PORTABLE }}"
+    LINC_VERSION="{{ LINC_VERSION }}"
+
+    # Set environment variables
+    export PIP_ROOT_USER_ACTION=ignore
+    export LINC_DATA_ROOT=/usr/local/share/linc
+    export VERSIONS_FILE=${LINC_DATA_ROOT}/.versions
+
+    # Create necessary directories
+    mkdir -pv ${LINC_DATA_ROOT}
+    cd /src
+
+    # Use Dutch Ubuntu mirror to avoid rate limits
+    sed -ri "s/(archive\.ubuntu\.com)/nl.\1/" /etc/apt/sources.list
+
+    # Install build-time dependencies
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update
+    apt-get install -y \
+        bison \
+        build-essential \
+        cmake \
+        flex \
+        gfortran \
+        git \
+        libblas-dev \
+        libboost-date-time-dev \
+        libboost-filesystem-dev \
+        libboost-numpy-dev \
+        libboost-program-options-dev \
+        libboost-python-dev \
+        libboost-system-dev \
+        libboost-test-dev \
+        libcfitsio-dev \
+        libfftw3-dev \
+        libgsl-dev \
+        libgtkmm-3.0-dev \
+        libhdf5-serial-dev \
+        liblapack-dev \
+        liblua5.3-dev \
+        libncurses5-dev \
+        libpng-dev \
+        libpython3-dev \
+        pkg-config \
+        pybind11-dev \
+        python3 \
+        python3-numpy \
+        wcslib-dev \
+        wget
+
+    # Install pip from PyPA
+    wget -q https://bootstrap.pypa.io/get-pip.py
+    python3 get-pip.py
+
+    # Install required python packages
+    python3 -m pip install --no-cache-dir --upgrade \
+        nodejs-wheel \
+        toil[cwl]
+
+    # Install casacore measures data
+    mkdir -p /usr/local/share/casacore/data
+    wget -qO - https://www.astron.nl/iers/WSRT_Measures.ztar | \
+        tar -C /usr/local/share/casacore/data -xzf -
+
+    # Build casacore
+    git clone --no-checkout https://github.com/casacore/casacore.git
+    mkdir casacore/build
+    cd casacore && git checkout ${CASACORE_COMMIT}
+    echo "casacore: $(git describe --tags)" >> ${VERSIONS_FILE}
+    cd build
+    cmake .. -DBUILD_TESTING=OFF -DCMAKE_CXX_FLAGS="-march=native -mtune=native" -DCMAKE_C_FLAGS="-march=native -mtune=native"
+    make VERBOSE=1 install -j`nproc`
+    cd /src
+
+    # Build LofarStMan
+    git clone --no-checkout https://github.com/lofar-astron/LofarStMan
+    mkdir LofarStMan/build
+    cd LofarStMan && git checkout ${LOFARSTMAN_COMMIT}
+    echo "LofarStMan: $(git describe --tags)" >> ${VERSIONS_FILE}
+    cd build
+    cmake .. -DPORTABLE=TRUE -DCMAKE_CXX_FLAGS="-march=native -mtune=native" -DCMAKE_C_FLAGS="-march=native -mtune=native"
+    make install -j`nproc`
+    cd /src
+
+    # Build IDG
+    git clone --no-checkout https://git.astron.nl/RD/idg.git
+    mkdir idg/build
+    cd idg && git checkout ${IDG_COMMIT}
+    echo "IDG: $(git describe --tags)" >> ${VERSIONS_FILE}
+    cd build
+    cmake .. -DBUILD_TESTING=OFF -DCMAKE_CXX_FLAGS="-march=native -mtune=native" -DCMAKE_C_FLAGS="-march=native -mtune=native"
+    make install -j`nproc`
+    cd /src
+
+    # Build aoflagger
+    git clone --no-checkout https://gitlab.com/aroffringa/aoflagger.git
+    mkdir aoflagger/build
+    cd aoflagger && git checkout ${AOFLAGGER_COMMIT}
+    echo "aoflagger: $(git describe --tags)" >> ${VERSIONS_FILE}
+    cd build
+    cmake .. -DBUILD_TESTING=OFF -DCMAKE_CXX_FLAGS="-march=native -mtune=native" -DCMAKE_C_FLAGS="-march=native -mtune=native"
+    make install -j`nproc`
+    cd /src
+
+    # Build EveryBeam
+    git clone --no-checkout https://git.astron.nl/RD/EveryBeam.git
+    mkdir EveryBeam/build
+    cd EveryBeam && git checkout ${EVERYBEAM_COMMIT}
+    echo "EveryBeam: $(git describe --tags)" >> ${VERSIONS_FILE}
+    cd build
+    cmake .. -DBUILD_TESTING=OFF -DCMAKE_CXX_FLAGS="-march=native -mtune=native" -DCMAKE_C_FLAGS="-march=native -mtune=native"
+    make install -j`nproc`
+    cd /src
+
+    # Build sagecal
+    git clone --no-checkout https://github.com/nlesc-dirac/sagecal
+    mkdir sagecal/build
+    cd sagecal && git checkout ${SAGECAL_COMMIT}
+    echo "sagecal: $(git describe --tags)" >> ${VERSIONS_FILE}
+    cd build
+    cmake .. -DLIB_ONLY=1 -DCMAKE_CXX_FLAGS="-march=native -mtune=native" -DCMAKE_C_FLAGS="-march=native -mtune=native"
+    make install -j`nproc`
+    cd /src
+
+    # Build DP3
+    git clone --no-checkout https://git.astron.nl/RD/DP3.git
+    mkdir DP3/build
+    cd DP3 && git checkout ${DP3_COMMIT}
+    echo "DP3: $(git describe --tags)" >> ${VERSIONS_FILE}
+    cd build
+    cmake .. -DBUILD_TESTING=OFF -DMETADATA_COMPRESSION_DEFAULT=True -DLIBDIRAC_PREFIX=/usr/local/ -DCMAKE_CXX_FLAGS="-march=native -mtune=native" -DCMAKE_C_FLAGS="-march=native -mtune=native"
+    make install -j`nproc`
+    cd /src
+
+    # Build wsclean
+    git clone --no-checkout https://gitlab.com/aroffringa/wsclean.git
+    mkdir wsclean/build
+    cd wsclean && git checkout ${WSCLEAN_COMMIT}
+    echo "wsclean: $(git describe --tags)" >> ${VERSIONS_FILE}
+    cd build
+    cmake .. -DBUILD_TESTING=OFF -DCMAKE_CXX_FLAGS="-march=native -mtune=native" -DCMAKE_C_FLAGS="-march=native -mtune=native"
+    make install -j`nproc`
+    cd /src
+
+    # Build python-casacore
+    git clone --no-checkout https://github.com/casacore/python-casacore.git
+    cd python-casacore && git checkout ${PYTHONCASACORE_COMMIT}
+    echo "python-casacore: $(git describe --tags)" >> ${VERSIONS_FILE}
+    CASACORE_DATA=/usr/local/share/casacore/data CMAKE_ARGS="-DBUILD_TESTING=OFF -DCMAKE_CXX_FLAGS='-march=native -mtune=native' -DCMAKE_C_FLAGS='-march=native -mtune=native'" python3 -m pip install -v .
+    cd /src
+
+    # Install EveryBeam Python package
+    cd EveryBeam && python3 -m pip install -v .
+    cd /src
+
+    # Install LINC
+    git clone https://git.astron.nl/RD/LINC.git linc
+    SETUPTOOLS_SCM_PRETEND_VERSION_FOR_LINC=${LINC_VERSION} \
+        python3 -m pip install --upgrade ./linc
+
+    # Install runtime dependencies
+    apt-get install -y \
+        gdb \
+        git \
+        libatkmm-1.6-1v5 \
+        libblas3 \
+        libboost-filesystem1.74.0 \
+        libboost-program-options1.74.0 \
+        libboost-python1.74.0 \
+        libcairomm-1.0-1v5 \
+        libcfitsio9 \
+        libfftw3-double3 \
+        libfftw3-single3 \
+        libgfortran5 \
+        libglib2.0-0 \
+        libglibmm-2.4-1v5 \
+        libgomp1 \
+        libgsl27 \
+        libgtkmm-3.0-1v5 \
+        libhdf5-103-1 \
+        libhdf5-cpp-103-1 \
+        liblapack3 \
+        liblua5.3-0 \
+        libpangomm-1.4-1v5 \
+        libpng16-16 \
+        libpython3.10 \
+        libsigc++-2.0-0v5 \
+        libstdc++6 \
+        python3 \
+        python3-distutils \
+        rsync \
+        wget
+
+    # Clean up
+    apt-get clean
+    rm -rf /var/lib/apt/lists/*
+
+    # Make binaries executable
+    chmod +rx /usr/local/bin/*
+
+%test
+    # Verify that the compiled tools run correctly
+    aoflagger --version
+    DP3 --version
+    wsclean --version
+
+%labels
+    Author ASTRON
+    Version {{ LINC_VERSION }}
+    aoflagger.version {{ AOFLAGGER_COMMIT }}
+    casacore.version {{ CASACORE_COMMIT }}
+    dp3.version {{ DP3_COMMIT }}
+    everybeam.version {{ EVERYBEAM_COMMIT }}
+    idg.version {{ IDG_COMMIT }}
+    lofarstman.version {{ LOFARSTMAN_COMMIT }}
+    python-casacore.version {{ PYTHONCASACORE_COMMIT }}
+    sagecal.version {{ SAGECAL_COMMIT }}
+    wsclean.version {{ WSCLEAN_COMMIT }}
+
+%runscript
+    echo "LINC Pipeline Container"
+    echo "Available tools: aoflagger, DP3, wsclean"
+    exec "$@"
+
+%help
+    This is the LINC pipeline container with all dependencies.
+
+    Available tools:
+    - aoflagger
+    - DP3
+    - wsclean
+    - casacore utilities
+
+    Build this container with:
+        apptainer build linc.sif linc.def
+
+    Or with custom versions:
+        apptainer build --build-arg DP3_COMMIT=v6.0 linc.sif linc.def
+
+    Run a tool:
+        apptainer run linc.sif DP3 --version
