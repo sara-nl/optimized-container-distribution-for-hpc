@@ -14,7 +14,7 @@ source $(dirname "$BASH_SOURCE")/ocd4h_environment_variables
 # only continue if setting EESSI environment variables worked fine
 if [ $? -eq 0 ]; then
 
-    cd $OCD4H_CONTAINERPATH
+    cd $OCD4H_SOFTWARE_PATH
     export PS1="(OCD4H) $PS1"
 
     # add location of commands provided by compat layer to $PATH;
@@ -51,7 +51,7 @@ if [ $? -eq 0 ]; then
 
     echo "Environment set up to use OCD4H"
     echo "Available containers are: "
-    ls -1 $OCD4H_CONTAINERPATH | while read -r item; do
+    ls -1 $OCD4H_SOFTWARE_PATH | while read -r item; do
         echo " - $item"
     done
 
