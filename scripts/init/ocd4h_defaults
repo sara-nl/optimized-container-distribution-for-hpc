@@ -1,0 +1,6 @@
+# set CVMFS repo for OCD4H
+export OCD4H_CVMFS_REPO="${OCD4H_CVMFS_REPO_OVERRIDE:=/cvmfs/softdrive.nl/surfadvisors-tkok/ocd4h}"
+
+# use archdetect by default, unless otherwise specified
+export OCD4H_USE_ARCHDETECT="${OCD4H_USE_ARCHDETECT:=1}"
+export OCD4H_USE_ARCHSPEC="${OCD4H_USE_ARCHSPEC:=0}"
