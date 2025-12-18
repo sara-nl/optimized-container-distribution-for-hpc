@@ -50,9 +50,13 @@ if [ $? -eq 0 ]; then
     #show_msg ""
 
     echo "Environment set up to use OCD4H"
+    echo "----------------------------------------"
     echo "Available containers are: "
     ls -1 $OCD4H_SOFTWARE_PATH | while read -r item; do
         echo " - $item"
     done
-
+    echo "----------------------------------------"
+    echo "You can start a container like this:"
+    echo "  apptainer shell <container_name>"
+    echo "----------------------------------------"
 fi
