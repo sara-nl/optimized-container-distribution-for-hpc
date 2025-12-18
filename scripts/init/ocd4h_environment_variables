@@ -95,7 +95,7 @@ else
     error "no value set for \$OCD4H_SOFTWARE_SUBDIR"
 fi
 
-if [ -z $OCD4H_SOFTWARE_PATH ]
+if [ -z $OCD4H_SOFTWARE_PATH ]; then
     error "EESSI software layer at $OCD4H_SOFTWARE_PATH not found!"
 fi
     # # Configure our LMOD
